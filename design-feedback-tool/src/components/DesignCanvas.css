@@ -1,0 +1,130 @@
+.canvas-viewport {
+  flex: 1;
+  overflow: auto;
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--border-subtle) 1px, transparent 1px);
+  background-size: 20px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  position: relative;
+}
+
+.artboard-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--border-subtle);
+  background-color: #141414;
+  user-select: none;
+}
+
+.artboard-frame.can-pin {
+  cursor: crosshair;
+}
+
+.artboard-image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - 110px);
+  width: auto;
+  height: auto;
+  border-radius: var(--radius-md);
+}
+
+/* Subtle AI element bounding box on hover */
+.ai-element-box {
+  position: absolute;
+  border: 1.5px solid rgba(13, 153, 255, 0.75);
+  background-color: rgba(13, 153, 255, 0.1);
+  border-radius: 4px;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.ai-element-tag {
+  position: absolute;
+  top: -22px;
+  left: 0;
+  background-color: var(--action-primary);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* Compact 20px Feedback Pin */
+.canvas-pin {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-pill);
+  border: 1.5px solid #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  z-index: 10;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  padding: 0;
+}
+
+.canvas-pin.is-open {
+  background-color: var(--status-open);
+}
+
+.canvas-pin.is-resolved {
+  background-color: var(--status-resolved);
+  opacity: 0.88;
+}
+
+.canvas-pin:hover {
+  transform: translate(-50%, -50%) scale(1.18);
+  z-index: 20;
+}
+
+.canvas-pin.is-selected {
+  transform: translate(-50%, -50%) scale(1.22);
+  box-shadow: 0 0 0 3px rgba(13, 153, 255, 0.55), 0 3px 10px rgba(0, 0, 0, 0.65);
+  z-index: 25;
+}
+
+.canvas-hidden-pill {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: rgba(30, 30, 30, 0.9);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font-size: 11px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  z-index: 30;
+}
+
+@media (max-width: 768px) {
+  .canvas-viewport {
+    padding: 16px 16px 46vh;
+    align-items: flex-start;
+  }
+
+  .artboard-image {
+    max-height: calc(52vh - 48px);
+  }
+}
