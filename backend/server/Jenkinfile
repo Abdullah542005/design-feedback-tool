@@ -1,0 +1,128 @@
+pipeline {
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        DOCKERHUB_REPO = 'abdullah452005/clockwrk-backend'
+        APP_DIR        = 'backend/server'
+        AZURE_APP_NAME = 'CloudProject'
+        AZURE_RG       = 'CloudProject_group'
+        HEALTH_URL     = 'cloudproject-bzgceeb7g9f6e0bt.indiasouthcentral-01.azurewebsites.net/health'
+    }
+
+    stages {
+        stage('Source Code Checkout') {
+            steps {
+                checkout scm
+                script {
+                    env.IMAGE_TAG = sh(
+                        script: 'git rev-parse --short HEAD',
+                        returnStdout: true
+                    ).trim()
+                }
+                echo "Building image tag: ${env.IMAGE_TAG}"
+            }
+        }
+
+        stage('Dependency Installation') {
+            steps {
+                dir("${APP_DIR}") {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                dir("${APP_DIR}") {
+                    sh 'find src -type f -name "*.js" -exec node --check {} +'
+                }
+            }
+        }
+
+        stage('Testing') {
+            steps {
+                dir("${APP_DIR}") {
+                    sh 'npm test'
+                }
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh "docker build -t ${DOCKERHUB_REPO}:${env.IMAGE_TAG} -t ${DOCKERHUB_REPO}:latest ./${APP_DIR}"
+            }
+        }
+
+        stage('Image Publishing') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DH_USER',
+                    passwordVariable: 'DH_PASS'
+                )]) {
+                    sh '''
+                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                        docker push "$DOCKERHUB_REPO:$IMAGE_TAG"
+                        docker push "$DOCKERHUB_REPO:latest"
+                    '''
+                }
+            }
+        }
+
+        stage('Deployment') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'azure-client-id', variable: 'AZ_CLIENT_ID'),
+                    string(credentialsId: 'azure-client-secret', variable: 'AZ_CLIENT_SECRET'),
+                    string(credentialsId: 'azure-tenant-id', variable: 'AZ_TENANT_ID'),
+                    string(credentialsId: 'azure-subscription-id', variable: 'AZ_SUB_ID')
+                ]) {
+                    sh '''
+                        export AZURE_CONFIG_DIR="$WORKSPACE/.azure"
+                        mkdir -p "$AZURE_CONFIG_DIR"
+                        az login --service-principal \
+                          -u "$AZ_CLIENT_ID" \
+                          -p "$AZ_CLIENT_SECRET" \
+                          --tenant "$AZ_TENANT_ID" > /dev/null
+                        az account set --subscription "$AZ_SUB_ID"
+                        az webapp config container set \
+                          --name "$AZURE_APP_NAME" \
+                          --resource-group "$AZURE_RG" \
+                          --container-image-name "$DOCKERHUB_REPO:$IMAGE_TAG" \
+                          --container-registry-url "https://index.docker.io"
+                        az webapp restart \
+                          --name "$AZURE_APP_NAME" \
+                          --resource-group "$AZURE_RG"
+                    '''
+                }
+            }
+        }
+
+        stage('Verification') {
+            steps {
+                sh '''
+                    sleep 15
+                    curl -fsS --retry 10 --retry-delay 10 --retry-connrefused "$HEALTH_URL"
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker logout || true'
+            sh 'AZURE_CONFIG_DIR="$WORKSPACE/.azure" az logout || true'
+            sh 'rm -rf "$WORKSPACE/.azure" || true'
+        }
+        success {
+            echo "Deployment succeeded: ${DOCKERHUB_REPO}:${env.IMAGE_TAG} -> ${HEALTH_URL}"
+        }
+        failure {
+            echo "Pipeline failed. Inspect Console Output for the failing stage."
+        }
+    }
+}
