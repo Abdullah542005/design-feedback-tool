@@ -11,6 +11,8 @@ export function signSessionToken(user) {
   );
 }
 
+//Adding test
+
 export function setSessionCookie(res, token) {
   const isProd = process.env.NODE_ENV === 'production';
   res.cookie(AUTH_COOKIE_NAME, token, {
